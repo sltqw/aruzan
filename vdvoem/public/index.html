@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#050508">
+<title>Вдвоём — Новый год 2027</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://www.youtube.com/iframe_api"></script>
+<script src="/socket.io/socket.io.js"></script>
+<script>
+tailwind.config={darkMode:"class",theme:{extend:{fontFamily:{sans:["Inter","-apple-system","BlinkMacSystemFont","sans-serif"]},animation:{orb1:"f1 18s ease-in-out infinite",orb2:"f2 22s ease-in-out infinite",orb3:"f3 25s ease-in-out infinite",fall:"fall 8s linear infinite",spark:"spark 1.2s ease-out forwards"},keyframes:{f1:{"0%,100%":{transform:"translate(0,0) scale(1)"},"50%":{transform:"translate(70px,50px) scale(1.12)"}},f2:{"0%,100%":{transform:"translate(0,0)"},"50%":{transform:"translate(-60px,-40px)"}},f3:{"0%,100%":{transform:"translate(0,0)"},"50%":{transform:"translate(40px,-70px)"}},fall:{"0%":{transform:"translateY(-10vh) rotate(0deg)",opacity:"0"},"10%":{opacity:"1"},"100%":{transform:"translateY(110vh) rotate(360deg)",opacity:"0.3"}},spark:{"0%":{transform:"scale(0)",opacity:"1"},"100%":{transform:"scale(1.4)",opacity:"0"}}}}}}
+</script>
+<style>
+body{background:#050508;color:#f5f5f7;overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+.glass{background:rgba(255,255,255,.05);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);border:1px solid rgba(255,255,255,.12);box-shadow:0 16px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14)}
+.glass-strong{background:rgba(18,18,24,.78);backdrop-filter:blur(28px);-webkit-backdrop-filter:blur(28px);border:1px solid rgba(255,255,255,.14);box-shadow:0 20px 50px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.16)}
+.btn{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);transition:all .2s}
+.btn:hover{background:rgba(255,255,255,.14)}
+.btn:active{transform:scale(.96)}
+.cta{background:linear-gradient(180deg,#fff 0%,#e8e8ed 100%);color:#0a0a0c;box-shadow:0 8px 24px rgba(255,255,255,.18)}
+.cta:active{transform:scale(.97)}
+.snowflake{position:fixed;top:-20px;color:#fff;pointer-events:none;z-index:5;text-shadow:0 0 6px rgba(255,255,255,.8);animation:fall linear infinite}
+.tab-panel{display:none}
+.tab-panel.active{display:block;animation:fadeUp .35s cubic-bezier(.16,1,.3,1)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.win-cell{background:rgba(251,191,36,.25)!important;border-color:rgba(251,191,36,.7)!important;box-shadow:0 0 20px rgba(251,191,36,.4)}
+.wave-bar{width:3px;border-radius:99px;background:linear-gradient(180deg,#fbbf24,#f472b6);transition:height .1s}
+::-webkit-scrollbar{width:5px}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:99px}
+</style>
+</head>
+<body class="min-h-[100dvh] flex flex-col antialiased">
+<div class="fixed inset-0 z-0 overflow-hidden pointer-events-none">
+  <div class="absolute w-[420px] h-[420px] -top-24 -left-20 bg-rose-600/25 rounded-full blur-[90px] animate-orb1"></div>
+  <div class="absolute w-[380px] h-[380px] bottom-10 -right-16 bg-amber-500/20 rounded-full blur-[90px] animate-orb2"></div>
+  <div class="absolute w-[300px] h-[300px] top-[40%] left-[30%] bg-emerald-500/15 rounded-full blur-[80px] animate-orb3"></div>
+</div>
+<div id="snow-layer" class="fixed inset-0 z-[5] pointer-events-none overflow-hidden"></div>
+<div id="fireworks" class="fixed inset-0 z-[6] pointer-events-none"></div>
+<div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[80] glass-strong px-5 py-2.5 rounded-full text-sm font-medium opacity-0 pointer-events-none transition-all duration-300 -translate-y-3">Toast</div>
+
+<section id="lobby" class="relative z-10 flex-1 flex flex-col items-center justify-center px-5 py-10">
+  <div class="text-center mb-8">
+    <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full glass text-xs text-amber-200/90 mb-4"><span>🎄</span> Новый год 2027</div>
+    <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white mb-2">Вдвоём</h1>
+    <p class="text-white/50 text-sm max-w-xs mx-auto">Только Dexter и Rita · без кода</p>
+  </div>
+  <div class="w-full max-w-sm glass-strong rounded-3xl p-6 flex flex-col gap-4">
+    <p class="text-center text-xs text-white/45">Кто ты?</p>
+    <div class="grid grid-cols-2 gap-3">
+      <button id="pick-dexter" class="btn rounded-2xl p-4 flex flex-col items-center gap-2 hover:bg-white/12">
+        <span class="text-3xl">🦊</span>
+        <span class="text-sm font-semibold text-white">Dexter</span>
+        <span id="status-dexter" class="text-[10px] text-white/40">офлайн</span>
+      </button>
+      <button id="pick-rita" class="btn rounded-2xl p-4 flex flex-col items-center gap-2 hover:bg-white/12">
+        <span class="text-3xl">🐰</span>
+        <span class="text-sm font-semibold text-white">Rita</span>
+        <span id="status-rita" class="text-[10px] text-white/40">офлайн</span>
+      </button>
+    </div>
+  </div>
+  <p class="mt-6 text-[11px] text-white/35 text-center">Выбери ник → сразу внутри</p>
+</section>
+
+<section id="app" class="hidden relative z-10 flex-1 flex flex-col max-w-5xl w-full mx-auto">
+  <header class="sticky top-0 z-40 px-3 pt-3 pb-2">
+    <div class="glass-strong rounded-full px-4 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 min-w-0"><span class="text-lg">🎄</span>
+        <div class="truncate"><div class="text-xs font-semibold text-white truncate">Вдвоём</div><div class="text-[10px] text-white/45" id="room-label">Dexter × Rita</div></div>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span id="peer-badge" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">● online</span>
+        <button onclick="startCall()" class="btn w-9 h-9 rounded-full flex items-center justify-center text-white/90" title="Звонок">📞</button>
+        <button onclick="leaveRoom()" class="btn w-9 h-9 rounded-full flex items-center justify-center text-white/60 text-xs">✕</button>
+      </div>
+    </div>
+  </header>
+  <nav class="px-3 pb-2">
+    <div class="glass rounded-2xl p-1 flex gap-1">
+      <button data-tab="cinema" class="tab-btn flex-1 py-2.5 rounded-xl text-xs font-medium transition-all bg-white/15 text-white">🎬 Кино</button>
+      <button data-tab="games" class="tab-btn flex-1 py-2.5 rounded-xl text-xs font-medium transition-all text-white/55">🎮 Игры</button>
+      <button data-tab="chat" class="tab-btn flex-1 py-2.5 rounded-xl text-xs font-medium transition-all text-white/55">💬 Чат</button>
+    </div>
+  </nav>
+  <main class="flex-1 px-3 pb-6 overflow-y-auto">
+    <div id="tab-cinema" class="tab-panel active space-y-3">
+      <div class="glass-strong rounded-3xl overflow-hidden">
+        <div class="aspect-video bg-black/60 relative flex items-center justify-center">
+          <div id="video-placeholder" class="text-center p-6"><div class="text-4xl mb-2">🍿</div><p class="text-sm text-white/60">Вставь YouTube ссылку и смотрите вместе</p></div>
+          <div id="yt-player" class="hidden absolute inset-0 w-full h-full"></div>
+        </div>
+        <div class="p-3 flex flex-wrap items-center gap-2 border-t border-white/8">
+          <button id="yt-play-btn" onclick="togglePlay()" class="btn px-3 py-2 rounded-xl text-xs font-medium" title="Play/Pause">▶️</button>
+          <span id="yt-time" class="text-[11px] font-mono text-white/45 tabular-nums">0:00 / 0:00</span>
+          <div class="flex-1 min-w-[80px]"></div>
+          <span id="yt-sync-label" class="text-[10px] text-emerald-400/80 hidden">● synced</span>
+        </div>
+        <div class="p-4 pt-2 flex flex-col sm:flex-row gap-2">
+          <input id="yt-url" type="text" placeholder="https://youtube.com/watch?v=..." class="flex-1 bg-white/5 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white placeholder-white/30 focus:outline-none">
+          <button onclick="loadVideo()" class="cta px-5 py-2.5 rounded-xl text-xs font-semibold shrink-0">Смотреть</button>
+        </div>
+      </div>
+      <div class="flex flex-wrap gap-2 justify-center">
+        <button onclick="react('❤️')" class="btn px-3 py-2 rounded-full text-lg">❤️</button>
+        <button onclick="react('🔥')" class="btn px-3 py-2 rounded-full text-lg">🔥</button>
+        <button onclick="react('😂')" class="btn px-3 py-2 rounded-full text-lg">😂</button>
+        <button onclick="react('🎄')" class="btn px-3 py-2 rounded-full text-lg">🎄</button>
+        <button onclick="react('✨')" class="btn px-3 py-2 rounded-full text-lg">✨</button>
+        <button onclick="react('👏')" class="btn px-3 py-2 rounded-full text-lg">👏</button>
+      </div>
+      <div id="react-layer" class="fixed bottom-24 left-0 right-0 h-40 pointer-events-none z-30"></div>
+    </div>
+    <div id="tab-games" class="tab-panel space-y-3">
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2" id="games-grid"></div>
+      <div id="game-area" class="glass-strong rounded-3xl p-5 min-h-[280px]"><p class="text-center text-white/40 text-sm py-16">Выбери игру</p></div>
+    </div>
+    <div id="tab-chat" class="tab-panel">
+      <div class="glass-strong rounded-3xl flex flex-col h-[60vh]">
+        <div id="chat-box" class="flex-1 overflow-y-auto p-4 space-y-2.5"></div>
+        <form id="chat-form" class="p-3 border-t border-white/8 flex gap-2">
+          <input id="chat-input" type="text" maxlength="400" placeholder="Сообщение..." class="flex-1 bg-white/5 border border-white/10 rounded-full px-4 py-2.5 text-sm text-white placeholder-white/30 focus:outline-none">
+          <button type="submit" class="cta w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold">↑</button>
+        </form>
+      </div>
+    </div>
+  </main>
+</section>
+
+<div id="call-overlay" class="fixed inset-0 z-[70] bg-black/80 backdrop-blur-xl flex items-center justify-center p-4 opacity-0 pointer-events-none transition-opacity duration-300">
+  <div class="glass-strong rounded-[2rem] w-full max-w-sm p-8 text-center flex flex-col items-center gap-5">
+    <div class="text-[11px] uppercase tracking-widest text-white/40">Аудиозвонок</div>
+    <div class="w-24 h-24 rounded-full bg-gradient-to-tr from-rose-500 via-amber-400 to-emerald-400 flex items-center justify-center text-2xl font-bold text-white shadow-2xl">🎄</div>
+    <div><h3 id="call-partner" class="text-xl font-semibold">Партнёр</h3><div id="call-timer" class="text-sm font-mono text-amber-300 mt-1">00:00</div></div>
+    <div id="call-wave" class="flex items-center justify-center gap-1 h-10 w-full"></div>
+    <div class="flex items-center gap-5 pt-2">
+      <button id="call-mute" class="btn w-14 h-14 rounded-full flex items-center justify-center text-xl">🎤</button>
+      <button onclick="endCall()" class="w-14 h-14 rounded-full bg-red-500 flex items-center justify-center text-xl shadow-lg shadow-red-500/30">📵</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function snow(){const layer=document.getElementById("snow-layer");const flakes="❄❅❆✻✼";for(let i=0;i<36;i++){const s=document.createElement("div");s.className="snowflake";s.textContent=flakes[i%flakes.length];s.style.left=Math.random()*100+"vw";s.style.fontSize=(8+Math.random()*14)+"px";s.style.animationDuration=(6+Math.random()*10)+"s";s.style.animationDelay=Math.random()*8+"s";s.style.opacity=.3+Math.random()*.5;layer.appendChild(s)}})();
+function showToast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.remove("opacity-0","-translate-y-3");t.classList.add("opacity-100","translate-y-0");setTimeout(()=>{t.classList.add("opacity-0","-translate-y-3");t.classList.remove("opacity-100","translate-y-0")},2400)}
+function fireworks(x,y){const layer=document.getElementById("fireworks");const colors=["#fbbf24","#f472b6","#34d399","#60a5fa","#fb7185","#fff"];for(let i=0;i<18;i++){const d=document.createElement("div");d.className="absolute w-2 h-2 rounded-full animate-spark";d.style.left=x+"px";d.style.top=y+"px";d.style.background=colors[i%colors.length];d.style.transform=`translate(${(Math.random()-.5)*160}px,${(Math.random()-.5)*160}px)`;layer.appendChild(d);setTimeout(()=>d.remove(),1200)}}
+const state={socket:null,myName:null,partnerName:null,pc:null,localStream:null,inCall:false,muted:false,callSec:0,callTimer:null,currentGame:null};
+function connect(){if(state.socket?.connected)return state.socket;const s=io({transports:["websocket","polling"]});state.socket=s;
+s.on("presence",online=>{
+  const d=document.getElementById("status-dexter");
+  const r=document.getElementById("status-rita");
+  if(d){d.textContent=online.Dexter?"в сети":"офлайн";d.className="text-[10px] "+(online.Dexter?"text-emerald-400":"text-white/40")}
+  if(r){r.textContent=online.Rita?"в сети":"офлайн";r.className="text-[10px] "+(online.Rita?"text-emerald-400":"text-white/40")}
+});
+s.on("claimed",({name})=>{state.myName=name;enterApp();showToast("Ты — "+name)});
+s.on("peer-joined",({name})=>{state.partnerName=name;document.getElementById("peer-badge").classList.remove("hidden");showToast(name+" онлайн");appendChat("system",name+" здесь")});
+s.on("peer-left",({name})=>{state.partnerName=null;document.getElementById("peer-badge").classList.add("hidden");showToast((name||"Партнёр")+" вышел");if(state.inCall)endCall(true)});
+s.on("err",({msg})=>showToast(msg));
+s.on("chat",({name,text})=>appendChat("them",text,name));
+s.on("signal",({data})=>handleSignal(data));
+s.on("sync",p=>handleSync(p));
+return s}
+function pickNick(name){connect().emit("claim",{name})}
+document.getElementById("pick-dexter").onclick=()=>{try{localStorage.setItem("vdvoem_nick","Dexter")}catch(e){}pickNick("Dexter")};
+document.getElementById("pick-rita").onclick=()=>{try{localStorage.setItem("vdvoem_nick","Rita")}catch(e){}pickNick("Rita")};
+// show presence ASAP
+connect();
+function enterApp(){document.getElementById("lobby").classList.add("hidden");document.getElementById("app").classList.remove("hidden");document.getElementById("room-label").textContent=(state.myName||"?")+" × "+(state.myName==="Dexter"?"Rita":"Dexter")}
+function leaveRoom(){if(state.inCall)endCall();if(state.socket){state.socket.disconnect();state.socket=null}location.reload()}
+document.querySelectorAll(".tab-btn").forEach(btn=>{btn.onclick=()=>{document.querySelectorAll(".tab-btn").forEach(b=>{b.classList.remove("bg-white/15","text-white");b.classList.add("text-white/55")});btn.classList.add("bg-white/15","text-white");btn.classList.remove("text-white/55");document.querySelectorAll(".tab-panel").forEach(p=>p.classList.remove("active"));document.getElementById("tab-"+btn.dataset.tab).classList.add("active")}});
+function appendChat(type,text,name){const box=document.getElementById("chat-box");const row=document.createElement("div");if(type==="system"){row.className="text-center";row.innerHTML=`<span class="glass px-3 py-1 rounded-full text-[11px] text-white/50">${text}</span>`}else{const me=type==="me";row.className="flex flex-col "+(me?"items-end":"items-start");row.innerHTML=`<span class="text-[10px] text-white/35 px-1 mb-0.5">${me?state.myName:(name||"Peer")}</span><div class="${me?"bg-amber-500/90 text-black":"glass"} px-3.5 py-2 rounded-2xl ${me?"rounded-br-md":"rounded-bl-md"} max-w-[80%] text-sm">${text}</div>`}box.appendChild(row);box.scrollTop=box.scrollHeight}
+document.getElementById("chat-form").onsubmit=e=>{e.preventDefault();const input=document.getElementById("chat-input");const text=input.value.trim();if(!text||!state.socket)return;input.value="";appendChat("me",text);state.socket.emit("chat",{text})};
+let ytPlayer=null, ytReady=false, ytSuppress=false, ytTimeIv=null, currentVid=null;
+function extractYtId(url){const m=url.match(/(?:youtu\.be\/|v=|\/embed\/)([a-zA-Z0-9_-]{11})/);return m?m[1]:null}
+function onYouTubeIframeAPIReady(){ytReady=true;if(currentVid)createPlayer(currentVid)}
+window.onYouTubeIframeAPIReady=onYouTubeIframeAPIReady;
+function createPlayer(vid){
+  document.getElementById("video-placeholder").classList.add("hidden");
+  const box=document.getElementById("yt-player");
+  box.classList.remove("hidden");
+  box.innerHTML="";
+  if(ytPlayer){try{ytPlayer.destroy()}catch(e){}}
+  ytPlayer=new YT.Player("yt-player",{
+    videoId:vid,
+    width:"100%",height:"100%",
+    playerVars:{autoplay:1,rel:0,modestbranding:1,playsinline:1,enablejsapi:1},
+    events:{
+      onReady:()=>{startYtClock();document.getElementById("yt-sync-label").classList.remove("hidden")},
+      onStateChange:(e)=>{
+        if(ytSuppress)return;
+        const st=e.data;
+        // 1=playing, 2=paused
+        if(st===1||st===2){
+          const t=ytPlayer.getCurrentTime?ytPlayer.getCurrentTime():0;
+          if(state.socket)state.socket.emit("sync",{type:"YT_STATE",state:st===1?"play":"pause",t});
+          updatePlayBtn(st===1);
+        }
+      }
+    }
+  });
+}
+function loadVideo(fromRemote,id){
+  const url=document.getElementById("yt-url").value;
+  const vid=id||extractYtId(url);
+  if(!vid)return showToast("Неверная ссылка");
+  currentVid=vid;
+  if(typeof YT!=="undefined"&&YT.Player)createPlayer(vid);
+  else{
+    // API still loading
+    document.getElementById("video-placeholder").innerHTML='<div class="text-sm text-white/50">Загрузка плеера...</div>';
+  }
+  if(!fromRemote&&state.socket)state.socket.emit("sync",{type:"YT",id:vid});
+  showToast("Видео загружено");
+}
+function updatePlayBtn(playing){
+  const b=document.getElementById("yt-play-btn");
+  if(b)b.textContent=playing?"⏸️":"▶️";
+}
+function togglePlay(){
+  if(!ytPlayer||!ytPlayer.getPlayerState)return;
+  const st=ytPlayer.getPlayerState();
+  if(st===1){ytPlayer.pauseVideo();updatePlayBtn(false)}
+  else{ytPlayer.playVideo();updatePlayBtn(true)}
+}
+function applyYtState(p){
+  if(!ytPlayer||!ytPlayer.getPlayerState)return;
+  ytSuppress=true;
+  const cur=ytPlayer.getCurrentTime?ytPlayer.getCurrentTime():0;
+  if(typeof p.t==="number"&&Math.abs(cur-p.t)>1.2){
+    try{ytPlayer.seekTo(p.t,true)}catch(e){}
+  }
+  if(p.state==="play"){ytPlayer.playVideo();updatePlayBtn(true)}
+  else if(p.state==="pause"){ytPlayer.pauseVideo();updatePlayBtn(false)}
+  setTimeout(()=>{ytSuppress=false},400);
+}
+function startYtClock(){
+  clearInterval(ytTimeIv);
+  ytTimeIv=setInterval(()=>{
+    if(!ytPlayer||!ytPlayer.getCurrentTime)return;
+    try{
+      const t=ytPlayer.getCurrentTime()||0;
+      const d=ytPlayer.getDuration()||0;
+      const fmt=s=>{const m=Math.floor(s/60);const ss=Math.floor(s%60);return m+":"+String(ss).padStart(2,"0")};
+      const el=document.getElementById("yt-time");
+      if(el)el.textContent=fmt(t)+" / "+fmt(d);
+    }catch(e){}
+  },500);
+}
+function react(emoji){spawnEmoji(emoji);if(state.socket)state.socket.emit("sync",{type:"REACT",emoji})}
+function spawnEmoji(emoji){const layer=document.getElementById("react-layer");const el=document.createElement("div");el.textContent=emoji;el.className="absolute text-3xl pointer-events-none";el.style.left=(20+Math.random()*60)+"%";el.style.bottom="0";el.style.transition="all 2s cubic-bezier(0.22,1,0.36,1)";layer.appendChild(el);requestAnimationFrame(()=>{el.style.transform="translateY(-180px) scale(1.3) rotate("+(Math.random()*30-15)+"deg)";el.style.opacity="0"});setTimeout(()=>el.remove(),2100)}
+const ICE=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}];
+async function startCall(){if(!state.partnerName)return showToast("Жди партнёра");if(state.inCall)return;try{state.localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});const pc=new RTCPeerConnection({iceServers:ICE});state.pc=pc;state.localStream.getTracks().forEach(t=>pc.addTrack(t,state.localStream));pc.onicecandidate=e=>{if(e.candidate)state.socket.emit("signal",{data:{type:"candidate",candidate:e.candidate}})};pc.ontrack=e=>{let a=document.getElementById("remote-audio");if(!a){a=document.createElement("audio");a.id="remote-audio";a.autoplay=true;document.body.appendChild(a)}a.srcObject=e.streams[0]};const offer=await pc.createOffer();await pc.setLocalDescription(offer);state.socket.emit("signal",{data:{type:"offer",sdp:pc.localDescription}});openCallUI()}catch(e){showToast("Нужен микрофон")}}
+async function handleSignal(data){try{if(!state.pc){state.localStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});const pc=new RTCPeerConnection({iceServers:ICE});state.pc=pc;state.localStream.getTracks().forEach(t=>pc.addTrack(t,state.localStream));pc.onicecandidate=e=>{if(e.candidate)state.socket.emit("signal",{data:{type:"candidate",candidate:e.candidate}})};pc.ontrack=e=>{let a=document.getElementById("remote-audio");if(!a){a=document.createElement("audio");a.id="remote-audio";a.autoplay=true;document.body.appendChild(a)}a.srcObject=e.streams[0]};openCallUI()}const pc=state.pc;if(data.type==="offer"){await pc.setRemoteDescription(new RTCSessionDescription(data.sdp));const ans=await pc.createAnswer();await pc.setLocalDescription(ans);state.socket.emit("signal",{data:{type:"answer",sdp:pc.localDescription}})}else if(data.type==="answer"){await pc.setRemoteDescription(new RTCSessionDescription(data.sdp))}else if(data.type==="candidate"&&data.candidate){await pc.addIceCandidate(new RTCIceCandidate(data.candidate))}}catch(e){console.error(e)}}
+function openCallUI(){state.inCall=true;state.callSec=0;document.getElementById("call-partner").textContent=state.partnerName||"Партнёр";document.getElementById("call-overlay").classList.remove("opacity-0","pointer-events-none");const w=document.getElementById("call-wave");w.innerHTML="";for(let i=0;i<12;i++){const b=document.createElement("div");b.className="wave-bar";b.style.height="6px";w.appendChild(b)}const bars=w.querySelectorAll(".wave-bar");state._wave=setInterval(()=>{bars.forEach(b=>{b.style.height=(4+Math.random()*24)+"px"})},120);state.callTimer=setInterval(()=>{state.callSec++;const m=String(Math.floor(state.callSec/60)).padStart(2,"0");const s=String(state.callSec%60).padStart(2,"0");document.getElementById("call-timer").textContent=m+":"+s},1000)}
+function endCall(remote){state.inCall=false;clearInterval(state.callTimer);clearInterval(state._wave);if(state.pc){try{state.pc.close()}catch(_){}state.pc=null}if(state.localStream){state.localStream.getTracks().forEach(t=>t.stop());state.localStream=null}const a=document.getElementById("remote-audio");if(a){a.srcObject=null;a.remove()}document.getElementById("call-overlay").classList.add("opacity-0","pointer-events-none");if(!remote)showToast("Звонок завершён")}
+document.getElementById("call-mute").onclick=()=>{state.muted=!state.muted;if(state.localStream)state.localStream.getAudioTracks().forEach(t=>t.enabled=!state.muted);document.getElementById("call-mute").textContent=state.muted?"🔇":"🎤"};
+
+const GAMES=[{id:"ttt",name:"Крестики-нолики",icon:"⭕"},{id:"rps",name:"Камень-ножницы",icon:"✊"},{id:"memory",name:"Память",icon:"🃏"},{id:"connect4",name:"Четыре в ряд",icon:"🔴"},{id:"dice",name:"Кости",icon:"🎲"},{id:"reaction",name:"Реакция",icon:"⚡"},{id:"guess",name:"Угадай число",icon:"🔢"},{id:"hangman",name:"Виселица",icon:"🔤"},{id:"clicker",name:"Кликер",icon:"👆"},{id:"colors",name:"Цвета",icon:"🎨"},{id:"snake",name:"Змейка",icon:"🐍"}];
+const grid=document.getElementById("games-grid");
+GAMES.forEach(g=>{const b=document.createElement("button");b.className="btn rounded-2xl p-3 text-left flex items-center gap-2";b.innerHTML=`<span class="text-xl">${g.icon}</span><span class="text-xs font-medium text-white/90">${g.name}</span>`;b.onclick=()=>openGame(g.id);grid.appendChild(b)});
+function openGame(id){state.currentGame=id;const area=document.getElementById("game-area");if(id==="ttt")renderTTT(area);else if(id==="rps")renderRPS(area);else if(id==="memory")renderMemory(area);else if(id==="connect4")renderC4(area);else if(id==="dice")renderDice(area);else if(id==="reaction")renderReaction(area);else if(id==="guess")renderGuess(area);else if(id==="hangman")renderHangman(area);else if(id==="clicker")renderClicker(area);else if(id==="colors")renderColors(area);else if(id==="snake")renderSnake(area);if(state.socket)state.socket.emit("sync",{type:"GAME_OPEN",id})}
+function handleSync(p){if(p.type==="YT")loadVideo(true,p.id);else if(p.type==="YT_STATE")applyYtState(p);else if(p.type==="REACT")spawnEmoji(p.emoji);else if(p.type==="GAME_OPEN"&&p.id!==state.currentGame)openGame(p.id);else if(p.type==="TTT")applyTTT(p);else if(p.type==="RPS")applyRPS(p);else if(p.type==="MEM")applyMem(p);else if(p.type==="C4")applyC4(p);else if(p.type==="DICE")applyDice(p);else if(p.type==="GUESS")applyGuess(p);else if(p.type==="HANG")applyHang(p);else if(p.type==="CLICK")applyClick(p);else if(p.type==="COLOR")applyColor(p)}
+
+let ttt={board:Array(9).fill(""),turn:"X",over:false};
+function renderTTT(area){ttt={board:Array(9).fill(""),turn:"X",over:false};area.innerHTML=`<div class="text-center mb-3"><span class="text-sm font-semibold">Крестики-нолики</span><div class="text-xs text-white/40 mt-1">Ход: <span id="ttt-turn">X</span></div></div><div class="grid grid-cols-3 gap-2 max-w-[240px] mx-auto" id="ttt-board"></div><button onclick="renderTTT(document.getElementById('game-area'));if(state.socket)state.socket.emit('sync',{type:'TTT',action:'reset'})" class="btn mt-4 mx-auto block px-4 py-2 rounded-full text-xs">Заново</button>`;const board=document.getElementById("ttt-board");for(let i=0;i<9;i++){const c=document.createElement("button");c.className="aspect-square rounded-xl glass text-2xl font-bold flex items-center justify-center";c.onclick=()=>tttMove(i);board.appendChild(c)}}
+function tttMove(i,remote){if(ttt.over||ttt.board[i])return;ttt.board[i]=ttt.turn;const cells=document.querySelectorAll("#ttt-board button");if(cells[i])cells[i].textContent=ttt.turn==="X"?"❌":"⭕";const w=checkWin(ttt.board);if(w){ttt.over=true;w.forEach(j=>cells[j]?.classList.add("win-cell"));showToast(ttt.turn+" победил!");fireworks(window.innerWidth/2,window.innerHeight/2)}else if(ttt.board.every(Boolean)){ttt.over=true;showToast("Ничья")}else{ttt.turn=ttt.turn==="X"?"O":"X";const t=document.getElementById("ttt-turn");if(t)t.textContent=ttt.turn}if(!remote&&state.socket)state.socket.emit("sync",{type:"TTT",action:"move",i,turn:ttt.board[i]})}
+function checkWin(b){const L=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];for(const[a,c,d]of L)if(b[a]&&b[a]===b[c]&&b[a]===b[d])return[a,c,d];return null}
+function applyTTT(p){if(p.action==="reset")renderTTT(document.getElementById("game-area"));else if(p.action==="move")tttMove(p.i,true)}
+
+let rps={p1:null,scores:[0,0]};
+function renderRPS(area){rps={p1:null,scores:rps.scores||[0,0]};area.innerHTML=`<div class="text-center mb-4"><div class="text-sm font-semibold">Камень · Ножницы · Бумага</div><div class="text-xs text-white/40 mt-1">Счёт: <span id="rps-s">${rps.scores[0]} : ${rps.scores[1]}</span></div></div><div class="flex justify-center gap-3"><button onclick="rpsPlay('rock')" class="btn w-16 h-16 rounded-2xl text-2xl">✊</button><button onclick="rpsPlay('scissors')" class="btn w-16 h-16 rounded-2xl text-2xl">✌️</button><button onclick="rpsPlay('paper')" class="btn w-16 h-16 rounded-2xl text-2xl">🖐️</button></div><div id="rps-res" class="text-center mt-4 text-sm text-white/60"></div>`}
+function rpsPlay(c,remote){if(!remote&&state.socket)state.socket.emit("sync",{type:"RPS",choice:c});if(!rps.p1){rps.p1=c;document.getElementById("rps-res").textContent=remote?"Партнёр выбрал. Твой ход!":"Выбор сделан. Ждём..."}else{const map={rock:"✊",scissors:"✌️",paper:"🖐️"};let msg;if(rps.p1===c)msg="Ничья!";else if((rps.p1==="rock"&&c==="scissors")||(rps.p1==="scissors"&&c==="paper")||(rps.p1==="paper"&&c==="rock")){rps.scores[0]++;msg="Победил первый!";fireworks(window.innerWidth/2,300)}else{rps.scores[1]++;msg="Победил второй!";fireworks(window.innerWidth/2,300)}document.getElementById("rps-res").textContent=map[rps.p1]+" vs "+map[c]+" — "+msg;document.getElementById("rps-s").textContent=rps.scores[0]+" : "+rps.scores[1];rps.p1=null}}
+function applyRPS(p){rpsPlay(p.choice,true)}
+
+let mem={cards:[],flipped:[],lock:false,matched:0};
+function renderMemory(area){const icons=["🎄","🎁","⭐","❄️","🔔","🕯️","🦌","🎅"];const deck=[...icons,...icons].sort(()=>Math.random()-.5);mem={cards:deck,flipped:[],lock:false,matched:0};area.innerHTML=`<div class="text-center mb-3 text-sm font-semibold">Память · найди пары</div><div class="grid grid-cols-4 gap-2 max-w-[280px] mx-auto" id="mem-grid"></div>`;const g=document.getElementById("mem-grid");deck.forEach((ic,i)=>{const b=document.createElement("button");b.className="aspect-square rounded-xl glass text-xl flex items-center justify-center";b.onclick=()=>memFlip(i);g.appendChild(b)})}
+function memFlip(i,remote){if(mem.lock||mem.flipped.includes(i)||mem.cards[i]===null)return;const cells=document.querySelectorAll("#mem-grid button");cells[i].textContent=mem.cards[i];mem.flipped.push(i);if(!remote&&state.socket)state.socket.emit("sync",{type:"MEM",action:"flip",i});if(mem.flipped.length===2){mem.lock=true;const[a,b]=mem.flipped;if(mem.cards[a]===mem.cards[b]){mem.cards[a]=mem.cards[b]=null;mem.matched++;mem.flipped=[];mem.lock=false;if(mem.matched===8){showToast("Все пары!");fireworks(window.innerWidth/2,300)}}else{setTimeout(()=>{cells[a].textContent="";cells[b].textContent="";mem.flipped=[];mem.lock=false},700)}}}
+function applyMem(p){if(p.action==="flip")memFlip(p.i,true)}
+
+let c4={board:[],turn:"R",over:false};
+function renderC4(area){c4={board:Array.from({length:6},()=>Array(7).fill("")),turn:"R",over:false};area.innerHTML=`<div class="text-center mb-2 text-sm font-semibold">Четыре в ряд · <span id="c4-turn">🔴</span></div><div class="grid grid-cols-7 gap-1 max-w-[300px] mx-auto" id="c4-grid"></div>`;const g=document.getElementById("c4-grid");for(let r=0;r<6;r++)for(let c=0;c<7;c++){const cell=document.createElement("button");cell.className="aspect-square rounded-full glass text-sm";cell.onclick=()=>c4Drop(c);g.appendChild(cell)}}
+function c4Drop(col,remote){if(c4.over)return;let row=-1;for(let r=5;r>=0;r--)if(!c4.board[r][col]){row=r;break}if(row<0)return;c4.board[row][col]=c4.turn;const cells=document.querySelectorAll("#c4-grid button");cells[row*7+col].textContent=c4.turn==="R"?"🔴":"🟡";if(c4Win(row,col)){c4.over=true;showToast((c4.turn==="R"?"🔴":"🟡")+" победил!");fireworks(window.innerWidth/2,300)}else c4.turn=c4.turn==="R"?"Y":"R";const t=document.getElementById("c4-turn");if(t)t.textContent=c4.turn==="R"?"🔴":"🟡";if(!remote&&state.socket)state.socket.emit("sync",{type:"C4",col})}
+function c4Win(r,c){const b=c4.board,t=b[r][c];const dirs=[[0,1],[1,0],[1,1],[1,-1]];for(const[dr,dc]of dirs){let n=1;for(let s=1;s<4;s++){const rr=r+dr*s,cc=c+dc*s;if(rr<0||rr>5||cc<0||cc>6||b[rr][cc]!==t)break;n++}for(let s=1;s<4;s++){const rr=r-dr*s,cc=c-dc*s;if(rr<0||rr>5||cc<0||cc>6||b[rr][cc]!==t)break;n++}if(n>=4)return true}return false}
+function applyC4(p){c4Drop(p.col,true)}
+
+function renderDice(area){area.innerHTML=`<div class="text-center"><div class="text-sm font-semibold mb-4">Кости · кто больше</div><div class="flex justify-center gap-6 mb-4"><div><div class="text-5xl" id="dice1">🎲</div><div class="text-xs text-white/40 mt-1">Ты</div></div><div><div class="text-5xl" id="dice2">🎲</div><div class="text-xs text-white/40 mt-1">Партнёр</div></div></div><button onclick="rollDice()" class="cta px-6 py-2.5 rounded-full text-sm font-semibold">Бросить</button><div id="dice-res" class="mt-3 text-sm text-white/60"></div></div>`}
+function rollDice(remote,vals){const v1=vals?vals[0]:1+Math.floor(Math.random()*6);const v2=vals?vals[1]:1+Math.floor(Math.random()*6);const faces=["⚀","⚁","⚂","⚃","⚄","⚅"];document.getElementById("dice1").textContent=faces[v1-1];document.getElementById("dice2").textContent=faces[v2-1];let msg=v1>v2?"Ты выиграл!":v1<v2?"Партнёр выиграл!":"Ничья!";document.getElementById("dice-res").textContent=msg;if(v1!==v2)fireworks(window.innerWidth/2,280);if(!remote&&state.socket)state.socket.emit("sync",{type:"DICE",vals:[v1,v2]})}
+function applyDice(p){rollDice(true,p.vals)}
+
+function renderReaction(area){area.innerHTML=`<div class="text-center"><div class="text-sm font-semibold mb-2">Реакция</div><p class="text-xs text-white/40 mb-4">Жми когда экран станет зелёным</p><button id="react-btn" class="w-full max-w-xs mx-auto h-32 rounded-3xl glass text-sm font-medium" onclick="reactionClick()">Жди...</button><div id="react-res" class="mt-3 text-sm text-amber-300"></div></div>`;state._reactReady=false;state._reactStart=0;clearTimeout(state._reactT);state._reactT=setTimeout(()=>{const b=document.getElementById("react-btn");if(!b)return;b.style.background="rgba(52,211,153,0.35)";b.textContent="ЖМИ!";state._reactReady=true;state._reactStart=performance.now()},1500+Math.random()*2500)}
+function reactionClick(){if(!state._reactReady){showToast("Рано!");return}const ms=Math.round(performance.now()-state._reactStart);document.getElementById("react-res").textContent=ms+" мс";state._reactReady=false;if(state.socket)state.socket.emit("sync",{type:"REACT_SCORE",ms})}
+
+let guess={n:0,tries:0};
+function renderGuess(area){guess={n:1+Math.floor(Math.random()*50),tries:0};area.innerHTML=`<div class="text-center"><div class="text-sm font-semibold mb-2">Угадай число 1–50</div><input id="guess-in" type="number" min="1" max="50" class="w-24 bg-white/5 border border-white/10 rounded-xl px-3 py-2 text-center text-sm mb-2"><button onclick="doGuess()" class="cta px-4 py-2 rounded-xl text-xs font-semibold ml-2">Ок</button><div id="guess-res" class="mt-3 text-sm text-white/60"></div></div>`}
+function doGuess(remote,val){const v=val||parseInt(document.getElementById("guess-in").value,10);if(!v)return;guess.tries++;let msg;if(v===guess.n){msg="Угадал за "+guess.tries+"!";fireworks(window.innerWidth/2,280)}else if(v<guess.n)msg="Больше ↑";else msg="Меньше ↓";document.getElementById("guess-res").textContent=msg;if(!remote&&state.socket)state.socket.emit("sync",{type:"GUESS",val:v})}
+function applyGuess(p){doGuess(true,p.val)}
+
+const WORDS=["ЁЛКА","СНЕГ","ПОДАРОК","САЛЮТ","МОРОЗ","ГИРЛЯНДА","МАНДАРИН","ШАМПАНСКОЕ"];
+let hang={word:"",revealed:[],wrong:0};
+function renderHangman(area){const w=WORDS[Math.floor(Math.random()*WORDS.length)];hang={word:w,revealed:Array(w.length).fill("_"),wrong:0};area.innerHTML=`<div class="text-center"><div class="text-sm font-semibold mb-2">Виселица · НГ слова</div><div id="hang-word" class="text-2xl font-mono tracking-[0.3em] mb-3">${hang.revealed.join(" ")}</div><div class="text-xs text-white/40 mb-3">Ошибки: <span id="hang-wrong">0</span>/6</div><div id="hang-keys" class="flex flex-wrap justify-center gap-1.5 max-w-sm mx-auto"></div></div>`;const keys="АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ";const kbox=document.getElementById("hang-keys");[...keys].forEach(ch=>{const b=document.createElement("button");b.className="btn w-8 h-8 rounded-lg text-xs font-medium";b.textContent=ch;b.onclick=()=>hangGuess(ch,b);kbox.appendChild(b)})}
+function hangGuess(ch,btn,remote){if(btn)btn.disabled=true;if(hang.word.includes(ch)){[...hang.word].forEach((c,i)=>{if(c===ch)hang.revealed[i]=ch});document.getElementById("hang-word").textContent=hang.revealed.join(" ");if(!hang.revealed.includes("_")){showToast("Слово отгадано!");fireworks(window.innerWidth/2,280)}}else{hang.wrong++;document.getElementById("hang-wrong").textContent=hang.wrong;if(hang.wrong>=6)showToast("Слово: "+hang.word)}if(!remote&&state.socket)state.socket.emit("sync",{type:"HANG",ch})}
+function applyHang(p){const btns=[...document.querySelectorAll("#hang-keys button")];const b=btns.find(x=>x.textContent===p.ch);hangGuess(p.ch,b,true)}
+
+let clickScore=0;
+function renderClicker(area){clickScore=0;area.innerHTML=`<div class="text-center"><div class="text-sm font-semibold mb-2">Кликер · 10 сек</div><div class="text-4xl font-bold text-amber-300 mb-3" id="click-score">0</div><button id="click-btn" class="cta w-32 h-32 rounded-full text-lg font-bold mx-auto" onclick="doClick()">ЖМИ</button><div id="click-timer" class="mt-3 text-xs text-white/40">Нажми чтобы начать</div></div>`;state._clickActive=false}
+function doClick(){if(!state._clickActive){state._clickActive=true;clickScore=0;let left=10;document.getElementById("click-timer").textContent=left+"с";const iv=setInterval(()=>{left--;document.getElementById("click-timer").textContent=left+"с";if(left<=0){clearInterval(iv);state._clickActive=false;showToast("Итог: "+clickScore);if(state.socket)state.socket.emit("sync",{type:"CLICK",score:clickScore})}},1000)}if(state._clickActive){clickScore++;document.getElementById("click-score").textContent=clickScore}}
+function applyClick(p){showToast("Партнёр: "+p.score+" кликов")}
+
+const COLOR_NAMES=["Красный","Синий","Зелёный","Жёлтый","Фиолетовый","Оранжевый"];
+const COLOR_HEX=["#ef4444","#3b82f6","#22c55e","#eab308","#a855f7","#f97316"];
+function renderColors(area){area.innerHTML=`<div class="text-center"><div class="text-sm font-semibold mb-2">Цвета · нажми правильный</div><div id="color-word" class="text-2xl font-bold mb-4">—</div><div id="color-btns" class="grid grid-cols-3 gap-2 max-w-xs mx-auto"></div><div id="color-score" class="mt-3 text-xs text-white/40">Счёт: 0</div></div>`;state._colorScore=0;nextColor()}
+function nextColor(){const wi=Math.floor(Math.random()*6);const ci=Math.floor(Math.random()*6);const word=document.getElementById("color-word");if(!word)return;word.textContent=COLOR_NAMES[wi];word.style.color=COLOR_HEX[ci];state._colorAns=wi;const box=document.getElementById("color-btns");box.innerHTML="";COLOR_HEX.forEach((h,i)=>{const b=document.createElement("button");b.className="h-12 rounded-xl";b.style.background=h;b.onclick=()=>{if(i===state._colorAns){state._colorScore++;document.getElementById("color-score").textContent="Счёт: "+state._colorScore;if(state.socket)state.socket.emit("sync",{type:"COLOR",score:state._colorScore})}else showToast("Мимо");nextColor()};box.appendChild(b)})}
+function applyColor(p){showToast("Партнёр: "+p.score)}
+
+/* --- Snake --- */
+let snakeState=null, snakeIv=null;
+function getSnakeHi(){try{return parseInt(localStorage.getItem("vdvoem_snake_hi")||"0",10)||0}catch(e){return 0}}
+function setSnakeHi(n){try{localStorage.setItem("vdvoem_snake_hi",String(n))}catch(e){}}
+function renderSnake(area){
+  if(snakeIv){clearInterval(snakeIv);snakeIv=null}
+  const hi=getSnakeHi();
+  snakeState={
+    grid:16, cell:16,
+    snake:[{x:8,y:8},{x:7,y:8},{x:6,y:8}],
+    dir:{x:1,y:0}, nextDir:{x:1,y:0},
+    food:{x:12,y:8}, score:0, alive:true, started:false
+  };
+  area.innerHTML=`
+    <div class="text-center mb-2">
+      <div class="text-sm font-semibold">Змейка</div>
+      <div class="text-xs text-white/45 mt-1">Счёт: <span id="snake-score" class="text-amber-300 font-semibold">0</span>
+        · Рекорд: <span id="snake-hi" class="text-emerald-300 font-semibold">${hi}</span></div>
+    </div>
+    <canvas id="snake-canvas" width="256" height="256" class="mx-auto rounded-2xl bg-black/40 border border-white/10 touch-none"></canvas>
+    <div class="flex flex-col items-center gap-2 mt-3">
+      <button onclick="snakeDir(0,-1)" class="btn w-12 h-10 rounded-xl text-sm">↑</button>
+      <div class="flex gap-2">
+        <button onclick="snakeDir(-1,0)" class="btn w-12 h-10 rounded-xl text-sm">←</button>
+        <button onclick="snakeDir(0,1)" class="btn w-12 h-10 rounded-xl text-sm">↓</button>
+        <button onclick="snakeDir(1,0)" class="btn w-12 h-10 rounded-xl text-sm">→</button>
+      </div>
+      <div class="flex gap-2 mt-1">
+        <button id="snake-start-btn" onclick="startSnake()" class="cta px-5 py-2 rounded-full text-xs font-semibold">Старт</button>
+        <button onclick="renderSnake(document.getElementById('game-area'))" class="btn px-4 py-2 rounded-full text-xs">Заново</button>
+      </div>
+      <p class="text-[10px] text-white/35">Стрелки / WASD / свайп</p>
+    </div>`;
+  drawSnake();
+  // keyboard
+  window._snakeKey=function(e){
+    if(state.currentGame!=="snake")return;
+    const k=e.key.toLowerCase();
+    if(k==="arrowup"||k==="w"){e.preventDefault();snakeDir(0,-1)}
+    else if(k==="arrowdown"||k==="s"){e.preventDefault();snakeDir(0,1)}
+    else if(k==="arrowleft"||k==="a"){e.preventDefault();snakeDir(-1,0)}
+    else if(k==="arrowright"||k==="d"){e.preventDefault();snakeDir(1,0)}
+  };
+  window.removeEventListener("keydown",window._snakeKey);
+  window.addEventListener("keydown",window._snakeKey);
+  // touch swipe
+  const cv=document.getElementById("snake-canvas");
+  let tx=0,ty=0;
+  cv.addEventListener("touchstart",e=>{tx=e.touches[0].clientX;ty=e.touches[0].clientY},{passive:true});
+  cv.addEventListener("touchend",e=>{
+    const dx=e.changedTouches[0].clientX-tx, dy=e.changedTouches[0].clientY-ty;
+    if(Math.abs(dx)<20&&Math.abs(dy)<20)return;
+    if(Math.abs(dx)>Math.abs(dy))snakeDir(dx>0?1:-1,0);
+    else snakeDir(0,dy>0?1:-1);
+  },{passive:true});
+}
+function snakeDir(x,y){
+  if(!snakeState||!snakeState.alive)return;
+  // no reverse
+  if(snakeState.dir.x===-x&&snakeState.dir.y===-y)return;
+  snakeState.nextDir={x,y};
+  if(!snakeState.started)startSnake();
+}
+function placeFood(){
+  const g=snakeState.grid;
+  let ok=false, fx, fy, guard=0;
+  while(!ok&&guard++<200){
+    fx=Math.floor(Math.random()*g); fy=Math.floor(Math.random()*g);
+    ok=!snakeState.snake.some(s=>s.x===fx&&s.y===fy);
+  }
+  snakeState.food={x:fx,y:fy};
+}
+function startSnake(){
+  if(!snakeState)return;
+  if(snakeIv)clearInterval(snakeIv);
+  if(!snakeState.alive){
+    // restart board
+    renderSnake(document.getElementById("game-area"));
+    return startSnake();
+  }
+  snakeState.started=true;
+  const btn=document.getElementById("snake-start-btn");
+  if(btn)btn.textContent="Идёт...";
+  // speed scales mildly with score
+  const tick=()=>{
+    if(!snakeState||!snakeState.alive)return;
+    snakeState.dir={...snakeState.nextDir};
+    const head=snakeState.snake[0];
+    const nx=head.x+snakeState.dir.x;
+    const ny=head.y+snakeState.dir.y;
+    const g=snakeState.grid;
+    // wall collision
+    if(nx<0||ny<0||nx>=g||ny>=g){return snakeGameOver()}
+    // self
+    if(snakeState.snake.some(s=>s.x===nx&&s.y===ny)){return snakeGameOver()}
+    snakeState.snake.unshift({x:nx,y:ny});
+    if(nx===snakeState.food.x&&ny===snakeState.food.y){
+      snakeState.score+=1;
+      const sc=document.getElementById("snake-score");
+      if(sc)sc.textContent=String(snakeState.score);
+      // update hi live if beaten
+      const hi=getSnakeHi();
+      if(snakeState.score>hi){
+        setSnakeHi(snakeState.score);
+        const h=document.getElementById("snake-hi");
+        if(h)h.textContent=String(snakeState.score);
+      }
+      placeFood();
+      // slight speed up every 5 points
+      if(snakeState.score%5===0){
+        clearInterval(snakeIv);
+        const ms=Math.max(70, 140 - snakeState.score*3);
+        snakeIv=setInterval(tick, ms);
+      }
+    } else {
+      snakeState.snake.pop();
+    }
+    drawSnake();
+  };
+  const ms=Math.max(70, 140 - snakeState.score*3);
+  snakeIv=setInterval(tick, ms);
+}
+function snakeGameOver(){
+  snakeState.alive=false;
+  if(snakeIv){clearInterval(snakeIv);snakeIv=null}
+  const hi=getSnakeHi();
+  if(snakeState.score>hi){
+    setSnakeHi(snakeState.score);
+    showToast("Новый рекорд: "+snakeState.score+"!");
+    fireworks(window.innerWidth/2, 300);
+  } else {
+    showToast("Счёт: "+snakeState.score+" · Рекорд: "+Math.max(hi,snakeState.score));
+  }
+  const h=document.getElementById("snake-hi");
+  if(h)h.textContent=String(getSnakeHi());
+  const btn=document.getElementById("snake-start-btn");
+  if(btn)btn.textContent="Ещё раз";
+  drawSnake(true);
+}
+function drawSnake(dead){
+  const cv=document.getElementById("snake-canvas");
+  if(!cv||!snakeState)return;
+  const ctx=cv.getContext("2d");
+  const g=snakeState.grid, cs=cv.width/g;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  // grid faint
+  ctx.strokeStyle="rgba(255,255,255,0.04)";
+  for(let i=0;i<=g;i++){ctx.beginPath();ctx.moveTo(i*cs,0);ctx.lineTo(i*cs,cv.height);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i*cs);ctx.lineTo(cv.width,i*cs);ctx.stroke()}
+  // food
+  ctx.fillStyle="#fbbf24";
+  ctx.beginPath();
+  ctx.arc(snakeState.food.x*cs+cs/2, snakeState.food.y*cs+cs/2, cs*0.35, 0, Math.PI*2);
+  ctx.fill();
+  // snake
+  snakeState.snake.forEach((s,i)=>{
+    const t=i/Math.max(1,snakeState.snake.length-1);
+    if(dead) ctx.fillStyle=`rgba(248,113,113,${1-t*0.5})`;
+    else ctx.fillStyle=i===0?"#34d399":`rgba(52,211,153,${1-t*0.55})`;
+    const pad=i===0?1:2;
+    const rx=s.x*cs+pad, ry=s.y*cs+pad, rw=cs-pad*2, rh=cs-pad*2, rr=3;
+    ctx.beginPath();
+    ctx.moveTo(rx+rr,ry);ctx.arcTo(rx+rw,ry,rx+rw,ry+rh,rr);ctx.arcTo(rx+rw,ry+rh,rx,ry+rh,rr);ctx.arcTo(rx,ry+rh,rx,ry,rr);ctx.arcTo(rx,ry,rx+rw,ry,rr);
+    ctx.closePath();ctx.fill();
+  });
+}
+
+</script>
+</body>
+</html>

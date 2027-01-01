@@ -1,0 +1,14 @@
+{
+  "name": "vdvoem",
+  "version": "1.0.0",
+  "description": "Вдвоём — New Year cinema, games & call for two",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1"
+  }
+}
